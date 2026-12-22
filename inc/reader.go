@@ -25,7 +25,6 @@
 package wpress
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -97,16 +96,15 @@ func (r Reader) Extract() (int, error) {
 		// initialize new header
 		h := &Header{}
 
-		// check if block equals EOF sequence
-		if bytes.Compare(block, h.GetEOFBlock()) == 0 {
+		// populate header from our block bytes
+		h.PopulateFromBytes(block)
+
+		if h.IsEOF() {
 			// EOF reached, stop the loop
 			break
 		}
 
-		// populate header from our block bytes
-		h.PopulateFromBytes(block)
-
-		pathToFile := path.Clean("." + string(os.PathSeparator) + string(bytes.Trim(h.Prefix, "\x00")) + string(os.PathSeparator) + string(bytes.Trim(h.Name, "\x00")))
+		pathToFile := path.Clean("." + string(os.PathSeparator) + fieldString(h.Prefix) + string(os.PathSeparator) + fieldString(h.Name))
 		if runtime.GOOS == "windows" {
 		    sep := fmt.Sprintf("%c", PATH_SEPARATOR_UNIX)
 		    pathToFile = strings.Replace(pathToFile,"\\",sep,-1)
@@ -128,7 +126,10 @@ func (r Reader) Extract() (int, error) {
 			return r.NumberOfFiles, err
 		}
 
-		totalBytesToRead, _ := h.GetSize()
+		totalBytesToRead, err := h.GetSize()
+		if err != nil {
+			return r.NumberOfFiles, err
+		}
 		for {
 			bytesToRead := 512
 			if bytesToRead > totalBytesToRead {
@@ -202,14 +203,13 @@ func (r Reader) GetFilesCount() (int, error) {
 		// initialize new header
 		h := &Header{}
 
-		// check if block equals EOF sequence
-		if bytes.Compare(block, h.GetEOFBlock()) == 0 {
+		// populate header from our block bytes
+		h.PopulateFromBytes(block)
+
+		if h.IsEOF() {
 			// EOF reached, stop the loop
 			break
 		}
-
-		// populate header from our block bytes
-		h.PopulateFromBytes(block)
 
 		// set pointer after file content, to the next header block
 		size, err := h.GetSize()

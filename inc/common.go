@@ -46,6 +46,10 @@ const (
 // Size             255        14    length of file contents
 // Mtime            269        12    last modification date
 // Prefix           281      4096    path name, no trailing slashes
+//
+// Newer All-in-One WP Migration versions store a CRC32 of the file contents, as
+// 8 hex characters, in the last 8 bytes of Prefix. Their end-of-archive block
+// has an empty name but a non-zero size and checksum.
 type Header struct {
 	Name   []byte
 	Size   []byte
@@ -136,8 +140,23 @@ func (h Header) GetHeaderBlock() []byte {
 
 // GetSize returns content size
 func (h Header) GetSize() (int, error) {
-	// remove any trailing zero bytes, convert to string, then convert to integer
-	return strconv.Atoi(string(bytes.Trim(h.Size, "\x00")))
+	return strconv.Atoi(fieldString(h.Size))
+}
+
+// IsEOF reports whether the header marks the end of the archive. Only the name
+// is checked, because newer archives fill in other fields of this block.
+func (h Header) IsEOF() bool {
+	return fieldString(h.Name) == ""
+}
+
+// fieldString returns the contents of a field up to its first zero byte.
+// Trimming zeros from the ends is not enough: Prefix can have a checksum after
+// the padding.
+func fieldString(field []byte) string {
+	if i := bytes.IndexByte(field, 0); i >= 0 {
+		field = field[:i]
+	}
+	return string(field)
 }
 
 // GetEOFBlock returns byte sequence describing EOF
