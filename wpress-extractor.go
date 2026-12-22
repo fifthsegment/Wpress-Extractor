@@ -2,7 +2,7 @@ package main
 
 import (
 	"fmt"
-	"github.com/yani-/wpress"
+	wpress "github.com/fifthsegment/Wpress-Extractor/inc"
 	"os"
 )
 
@@ -12,11 +12,16 @@ func main() {
 	if ( len(os.Args) == 2 ){
 		pathTofile := os.Args[1]
 		fmt.Println(pathTofile);
-		archiver, _ := wpress.NewReader(pathTofile)
-		_ , err := archiver.Extract();
+		archiver, err := wpress.NewReader(pathTofile)
+		if err != nil {
+			fmt.Println("Error = ", err)
+			os.Exit(1)
+		}
+		_ , err = archiver.Extract();
 		if (err!=nil){
 			fmt.Println("Error = ");
 			fmt.Println(err);
+			os.Exit(1)
 		}else{
 			fmt.Println("All done!");
 		}
